@@ -137,14 +137,48 @@ class FamilyHandler(SimpleHTTPRequestHandler):
 
             if path == "/api/call":
                 action = data.get("action", "start")
+                cid = data.get("id")
                 if action == "start":
-                    STATE["calls"].append(data)
-                    STATE["calls"] = STATE["calls"][-25:]
-                elif action == "end":
-                    cid = data.get("id")
+                    for old in STATE["calls"]:
+                        if old.get("fromPhone") == data.get("fromPhone") or old.get("toPhone") == data.get("toPhone"):
+                            old["status"] = "ended"
+                            old["active"] = False
+                    call_obj = {
+                        "id": cid,
+                        "status": "ringing",
+                        "active": True,
+                        "withVideo": bool(data.get("withVideo")),
+                        "fromName": data.get("fromName", ""),
+                        "fromPhone": data.get("fromPhone", ""),
+                        "toName": data.get("toName", ""),
+                        "toPhone": data.get("toPhone", ""),
+                        "offer": data.get("offer"),
+                        "answer": None,
+                        "callerIce": [],
+                        "calleeIce": []
+                    }
+                    STATE["calls"].append(call_obj)
+                    STATE["calls"] = STATE["calls"][-20:]
+                elif action == "answer":
                     for c in STATE["calls"]:
                         if c.get("id") == cid:
+                            c["status"] = "connected"
+                            c["answer"] = data.get("answer")
+                            break
+                elif action == "ice":
+                    side = data.get("side")
+                    cand = data.get("candidate")
+                    for c in STATE["calls"]:
+                        if c.get("id") == cid and cand:
+                            key = "callerIce" if side == "caller" else "calleeIce"
+                            c.setdefault(key, []).append(cand)
+                            break
+                elif action in ("end", "reject"):
+                    for c in STATE["calls"]:
+                        if c.get("id") == cid:
+                            c["status"] = "rejected" if action == "reject" else "ended"
                             c["active"] = False
+                            break
                 save_state(STATE)
                 self._send_json(STATE)
                 return

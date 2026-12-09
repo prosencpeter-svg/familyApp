@@ -17,10 +17,16 @@
     .setup p { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
     .field-label { font-size: 11.5px; font-weight: 700; color: #99f6e4; margin-bottom: 4px; display: block; }
 
+    /* Dohodni klic čez cel zaslon z gumboma Sprejmi / Zavrni */
+    .incoming-modal { position: absolute; inset: 0; background: rgba(5, 8, 17, 0.95); z-index: 60; display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 26px; gap: 16px; }
+    .incoming-modal.show { display: flex; }
+    .ring-pulse { width: 76px; height: 76px; border-radius: 999px; background: #10b981; color: #042f2e; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; box-shadow: 0 0 0 12px rgba(16,185,129,0.2); }
+    .inc-actions { display: flex; gap: 12px; width: 100%; margin-top: 10px; }
+    .inc-actions button { flex: 1; padding: 14px; font-size: 14px; }
+
     header { background: linear-gradient(135deg, #0f766e, #1e1b4b); padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
     .h-title { font-weight: 800; font-size: 15.5px; }
     .h-sub { font-size: 11px; color: #99f6e4; margin-top: 2px; }
-    .lock-pill { background: rgba(255,255,255,0.14); color: #e2e8f0; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700; }
     .btns { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
     button { border: none; border-radius: 999px; padding: 7px 11px; font-weight: 700; font-size: 11.5px; cursor: pointer; }
     .btn-call { background: #10b981; color: #042f2e; }
@@ -46,8 +52,11 @@
     .call-panel.open { display: flex; }
     .call-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 6px; flex-wrap: wrap; }
     .call-badge { background: #10b981; color: #042f2e; font-weight: 800; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; }
-    video { width: 100%; max-height: 195px; border-radius: 12px; background: #0f172a; object-fit: cover; transform: scaleX(-1); display: none; }
-    video.show { display: block; }
+    .video-stack { position: relative; width: 100%; }
+    video.remote-vid { width: 100%; max-height: 220px; border-radius: 12px; background: #0f172a; object-fit: cover; display: none; }
+    video.remote-vid.show { display: block; }
+    video.local-vid { width: 92px; height: 122px; border-radius: 10px; border: 1.5px solid #2dd4bf; background: #0f172a; object-fit: cover; transform: scaleX(-1); position: absolute; right: 8px; bottom: 8px; display: none; }
+    video.local-vid.show { display: block; }
     .voice-box { background: linear-gradient(135deg, #064e3b, #1e1b4b); border-radius: 12px; padding: 14px; text-align: center; }
     .voice-box.hidden { display: none; }
     .ctrl { flex: 1; background: #1e293b; color: white; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 8px; }
@@ -65,7 +74,6 @@
     .composer { display: none; padding: 10px; background: #0b1120; gap: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
     .composer.active { display: flex; }
 
-    /* Mrežni koledar s krogci za dneve z dogodki */
     .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
     .cal-dow { font-size: 10.5px; font-weight: 700; color: #94a3b8; padding: 4px 0; }
@@ -94,6 +102,7 @@
 <body>
 <div class="app">
 
+  <!-- ENKRATEN VNOS PROFILA -->
   <div id="setup" class="setup">
     <h1>Registracija profila na napravi</h1>
     <p>Vpiši svoje ime in telefonsko številko. Profil ostane zaklenjen na tej napravi in te doda med registrirane člane.</p>
@@ -108,16 +117,27 @@
     <button class="btn-teal" style="padding:12px;" onclick="lockProfile()">Potrdi in zakleni profil</button>
   </div>
 
+  <!-- DOHOJNI KLIC Z GUMBOMA SPREJMI / ZAVRNI -->
+  <div id="incoming-modal" class="incoming-modal">
+    <div class="ring-pulse" id="inc-type-badge">KLIC</div>
+    <div style="font-size:13px; color:#99f6e4; font-weight:700;">DOHOJNI KLIC</div>
+    <h2 id="inc-caller-name" style="font-size:22px; font-weight:800;">—</h2>
+    <div id="inc-caller-phone" style="font-size:13px; color:#cbd5e1;">—</div>
+    <div class="inc-actions">
+      <button class="btn-call" onclick="acceptIncomingCall()">Sprejmi</button>
+      <button class="btn-sos" onclick="rejectIncomingCall()">Zavrni</button>
+    </div>
+  </div>
+
   <header>
     <div>
       <div class="h-title">Družinski prostor</div>
       <div class="h-sub"><strong id="hdr-name">—</strong> • <span id="hdr-phone">—</span></div>
     </div>
     <div class="btns">
-      <span class="lock-pill">Zaklenjen</span>
       <button class="btn-call" onclick="openCallToSelected(false)">Klic</button>
       <button class="btn-cam" onclick="openCallToSelected(true)">Video</button>
-      <button class="btn-push" onclick="askPush()">Push</button>
+      <button class="btn-push" id="btn-sound" onclick="enableSoundAndPush()">Zvok/Push</button>
       <button class="btn-sos" onclick="sendSos()">SOS</button>
     </div>
   </header>
@@ -127,7 +147,7 @@
     <button onclick="document.getElementById('toast').classList.remove('show')">✕</button>
   </div>
 
-  <!-- KLEPET (SKUPINSKI + ZASEBNI Z ENIM ČLANOM) + KLIC -->
+  <!-- KLEPET + ZVOČNI / VIDEO KLIC -->
   <div id="p-chat" class="pane active">
     <div class="mode-switch">
       <button id="mode-group" class="active" onclick="setChatMode('group')">Skupni klepet</button>
@@ -145,21 +165,25 @@
           <span class="call-badge" id="call-mode">KLIC</span>
           <strong id="call-target-label"></strong>
         </span>
+        <span id="call-status-text" style="color:#5eead4; font-weight:700;">Kličem...</span>
         <span id="call-timer" style="color:#94a3b8;">00:00</span>
       </div>
       <div class="row">
-        <span style="font-size:11.5px; color:#cbd5e1;">Pokliči osebo:</span>
+        <span style="font-size:11.5px; color:#cbd5e1;">Oseba:</span>
         <select id="call-target-select" onchange="updateCallTargetLabel()"></select>
       </div>
       <div id="voice-box" class="voice-box">
-        <div style="font-weight:800;">Zvočni klic v živo</div>
+        <div style="font-weight:800;">Zvočna povezava</div>
         <div id="voice-sub" style="font-size:12px; color:#a7f3d0; margin-top:4px;"></div>
       </div>
-      <video id="vid" autoplay playsinline muted></video>
+      <div class="video-stack">
+        <video id="remote-vid" class="remote-vid" autoplay playsinline></video>
+        <video id="local-vid" class="local-vid" autoplay playsinline muted></video>
+      </div>
+      <audio id="remote-audio" autoplay></audio>
       <div class="row">
         <button class="ctrl" id="btn-mic" onclick="toggleMic()">Mikrofon VKLOPLJEN</button>
         <button class="ctrl" id="btn-cam" onclick="toggleCam()">Kamera</button>
-        <button class="ctrl" onclick="snap()">Posnetek</button>
         <button class="ctrl hang" onclick="hangupCall()">Končaj</button>
       </div>
     </div>
@@ -171,7 +195,7 @@
     <button class="btn-teal" onclick="sendMsg()">Pošlji</button>
   </div>
 
-  <!-- KOLEDAR S KROGCI ZA DNEVE Z DOGODKI -->
+  <!-- KOLEDAR S KROGCI -->
   <div id="p-cal" class="pane">
     <div class="card">
       <div class="cal-head">
@@ -215,7 +239,7 @@
     <div id="img-list"></div>
   </div>
 
-  <!-- ČLANI (PRIJAVLJENI / ODJAVLJENI + ZASEBNI KLEPET + KLIC) -->
+  <!-- ČLANI -->
   <div id="p-members" class="pane">
     <div class="card">
       <div style="font-size:11px; color:#94a3b8; font-weight:700;">TVOJ ZAKLENJEN PROFIL NA TEJ NAPRAVI</div>
@@ -235,23 +259,23 @@
 
 <script>
   const PROFILE_KEY = "druzina_zaklenjen_profil_v1";
+  const ICE_CFG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
+
   let profile = loadProfile();
   let state = { messages: [], private_messages: {}, events: [], shop: [], photos: [], members: [], calls: [] };
   let chatMode = "group";
-  let lastMsgCount = 0, lastCallId = null;
-  let stream = null, micOn = true, camOn = false, pushReady = false;
-  let callSec = 0, callInterval = null, activeCallRecordId = null;
+  let lastGroupSig = "", lastDmSig = "";
+  let pushReady = false, audioCtx = null, ringInterval = null;
+
+  let pc = null, localStream = null, micOn = true, camOn = false;
+  let activeCallId = null, callRole = null, appliedAnswer = false, appliedIceCount = 0;
+  let incomingCallObj = null, callSec = 0, callTimerInterval = null;
 
   const today = new Date();
-  let viewYear = today.getFullYear();
-  let viewMonth = today.getMonth();
-  let selectedDateStr = toDateStr(today);
+  let viewYear = today.getFullYear(), viewMonth = today.getMonth(), selectedDateStr = toDateStr(today);
 
   function toDateStr(d) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   function loadProfile() {
@@ -260,6 +284,77 @@
 
   function dmKey(p1, p2) {
     return [String(p1).trim(), String(p2).trim()].sort().join("__");
+  }
+
+  /* ZVOČNI SIGNALI (OBVESTILO IN ZVONJENJE KLICA) */
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, durationMs, delaySec = 0) {
+    try {
+      ensureAudio();
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delaySec);
+      gain.gain.setValueAtTime(0.001, audioCtx.currentTime + delaySec);
+      gain.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + delaySec + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delaySec + durationMs / 1000);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + delaySec);
+      osc.stop(audioCtx.currentTime + delaySec + durationMs / 1000 + 0.02);
+    } catch (_) {}
+  }
+
+  function playMessageChime(isSos = false) {
+    if (isSos) {
+      playTone(880, 180, 0);
+      playTone(660, 180, 0.22);
+      playTone(880, 260, 0.44);
+    } else {
+      playTone(660, 140, 0);
+      playTone(880, 200, 0.16);
+    }
+    if (navigator.vibrate) navigator.vibrate(isSos ? [250, 100, 250] : [140]);
+  }
+
+  function startRingtone() {
+    if (ringInterval) return;
+    const ringOnce = () => {
+      playTone(523.25, 220, 0);
+      playTone(659.25, 260, 0.25);
+      if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    };
+    ringOnce();
+    ringInterval = setInterval(ringOnce, 1800);
+  }
+
+  function stopRingtone() {
+    if (ringInterval) {
+      clearInterval(ringInterval);
+      ringInterval = null;
+    }
+  }
+
+  document.addEventListener("pointerdown", ensureAudio, { passive: true });
+
+  async function enableSoundAndPush() {
+    ensureAudio();
+    playMessageChime(false);
+    if ("Notification" in window) {
+      const p = await Notification.requestPermission();
+      pushReady = (p === "granted");
+    }
+    notify("Zvok in obvestila", pushReady ? "Zvok in potisna obvestila sta aktivna." : "Zvok obvestil je vklopljen.");
   }
 
   function applyProfileUI() {
@@ -286,6 +381,7 @@
   }
 
   async function lockProfile() {
+    ensureAudio();
     if (profile && profile.name && profile.phone) {
       applyProfileUI();
       return;
@@ -297,6 +393,7 @@
     localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
     applyProfileUI();
     await postJson("/api/register", { id: Date.now(), name, phone });
+    playMessageChime(false);
     notify("Profil zaklenjen", `${name} (${phone})`);
   }
 
@@ -346,36 +443,317 @@
     renderChat();
   }
 
+  /* WEBRTC DVOSMERNI KLIC IN OGLASITEV DRUGE OSEBE */
+  async function startLocalMedia(withVideo) {
+    if (localStream) {
+      localStream.getTracks().forEach(t => t.stop());
+      localStream = null;
+    }
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: withVideo, audio: true });
+    } catch (_) {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+      withVideo = false;
+    }
+    camOn = withVideo;
+    micOn = true;
+    document.getElementById("btn-mic").textContent = "Mikrofon VKLOPLJEN";
+    document.getElementById("btn-cam").textContent = camOn ? "Kamera ON" : "Kamera";
+    const lv = document.getElementById("local-vid");
+    if (camOn) {
+      lv.srcObject = localStream;
+      lv.classList.add("show");
+    } else {
+      lv.srcObject = null;
+      lv.classList.remove("show");
+    }
+    return localStream;
+  }
+
+  function buildPeerConnection(callId, side) {
+    if (pc) { try { pc.close(); } catch (_) {} }
+    pc = new RTCPeerConnection(ICE_CFG);
+    appliedIceCount = 0;
+
+    if (localStream) {
+      localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+    }
+
+    pc.ontrack = ev => {
+      const remoteStream = ev.streams[0];
+      if (!remoteStream) return;
+      const rv = document.getElementById("remote-vid");
+      const ra = document.getElementById("remote-audio");
+      ra.srcObject = remoteStream;
+      if (remoteStream.getVideoTracks().length > 0) {
+        rv.srcObject = remoteStream;
+        rv.classList.add("show");
+        document.getElementById("voice-box").classList.add("hidden");
+      } else {
+        document.getElementById("voice-box").classList.remove("hidden");
+      }
+    };
+
+    pc.onicecandidate = ev => {
+      if (ev.candidate && callId) {
+        postJson("/api/call", {
+          action: "ice",
+          id: callId,
+          side,
+          candidate: ev.candidate.toJSON()
+        });
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (pc && pc.connectionState === "connected") {
+        stopRingtone();
+        document.getElementById("call-status-text").textContent = "Povezano v živo";
+      }
+    };
+  }
+
+  function startCallTimer() {
+    if (callTimerInterval) return;
+    callSec = 0;
+    callTimerInterval = setInterval(() => {
+      callSec++;
+      const m = String(Math.floor(callSec / 60)).padStart(2, "0");
+      const s = String(callSec % 60).padStart(2, "0");
+      document.getElementById("call-timer").textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  function callSpecificPerson(phone, withVideo) {
+    const sel = document.getElementById("call-target-select");
+    if (phone) sel.value = phone;
+    openCallToSelected(withVideo);
+  }
+
+  async function openCallToSelected(withVideo) {
+    ensureAudio();
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    const targetPhone = document.getElementById("call-target-select").value;
+    if (!targetPhone) { alert("Ni izbrane ali registrirane druge osebe za klic."); return; }
+    const targetMember = state.members.find(m => m.phone === targetPhone);
+    const targetLabel = targetMember ? `${targetMember.name} (${targetMember.phone})` : targetPhone;
+
+    tab("chat", document.querySelectorAll("nav button")[0]);
+    document.getElementById("call-panel").classList.add("open");
+    document.getElementById("call-target-label").textContent = targetLabel;
+    document.getElementById("voice-sub").textContent = targetLabel;
+    document.getElementById("call-mode").textContent = withVideo ? "VIDEO KLIC" : "ZVOČNI KLIC";
+    document.getElementById("call-status-text").textContent = "Kličem...";
+    document.getElementById("voice-box").classList.remove("hidden");
+
+    try {
+      await startLocalMedia(withVideo);
+      activeCallId = Date.now();
+      callRole = "caller";
+      appliedAnswer = false;
+      buildPeerConnection(activeCallId, "caller");
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      startRingtone();
+      await postJson("/api/call", {
+        id: activeCallId,
+        action: "start",
+        withVideo,
+        fromName: profile.name,
+        fromPhone: profile.phone,
+        toName: targetMember ? targetMember.name : "",
+        toPhone: targetPhone,
+        offer: { type: offer.type, sdp: offer.sdp }
+      });
+    } catch (err) {
+      stopRingtone();
+      alert("Dostop do mikrofona/kamere ni uspel (preveri HTTPS in dovoljenja brskalnika).");
+    }
+  }
+
+  async function acceptIncomingCall() {
+    ensureAudio();
+    stopRingtone();
+    if (!incomingCallObj || !profile) return;
+    const call = incomingCallObj;
+    document.getElementById("incoming-modal").classList.remove("show");
+
+    tab("chat", document.querySelectorAll("nav button")[0]);
+    document.getElementById("call-panel").classList.add("open");
+    document.getElementById("call-target-label").textContent = `${call.fromName} (${call.fromPhone})`;
+    document.getElementById("voice-sub").textContent = `${call.fromName} (${call.fromPhone})`;
+    document.getElementById("call-mode").textContent = call.withVideo ? "VIDEO KLIC" : "ZVOČNI KLIC";
+    document.getElementById("call-status-text").textContent = "Povezujem...";
+
+    try {
+      await startLocalMedia(Boolean(call.withVideo));
+      activeCallId = call.id;
+      callRole = "callee";
+      buildPeerConnection(activeCallId, "callee");
+
+      await pc.setRemoteDescription(new RTCSessionDescription(call.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      startCallTimer();
+      await postJson("/api/call", {
+        id: activeCallId,
+        action: "answer",
+        answer: { type: answer.type, sdp: answer.sdp }
+      });
+    } catch (_) {
+      alert("Ni bilo mogoče odpreti mikrofona ali kamere za sprejem klica.");
+    }
+  }
+
+  async function rejectIncomingCall() {
+    stopRingtone();
+    document.getElementById("incoming-modal").classList.remove("show");
+    if (incomingCallObj) {
+      const cid = incomingCallObj.id;
+      incomingCallObj = null;
+      await postJson("/api/call", { id: cid, action: "reject" });
+    }
+  }
+
+  async function syncCallSignaling() {
+    const calls = state.calls || [];
+
+    /* 1. Preveri dohodni klic za prijavljenega uporabnika */
+    if (profile && !activeCallId) {
+      const incoming = [...calls].reverse().find(
+        c => c.active && c.status === "ringing" && c.toPhone === profile.phone
+      );
+      if (incoming) {
+        incomingCallObj = incoming;
+        document.getElementById("inc-type-badge").textContent = incoming.withVideo ? "VIDEO" : "KLIC";
+        document.getElementById("inc-caller-name").textContent = incoming.fromName || "Družinski član";
+        document.getElementById("inc-caller-phone").textContent = incoming.fromPhone || "";
+        document.getElementById("incoming-modal").classList.add("show");
+        startRingtone();
+      } else {
+        document.getElementById("incoming-modal").classList.remove("show");
+        stopRingtone();
+      }
+    }
+
+    /* 2. Obdelaj aktivni klic (sprejem, zavrnitev, ICE kandidati) */
+    if (!activeCallId) return;
+    const current = calls.find(c => c.id === activeCallId);
+    if (!current) return;
+
+    if (!current.active || current.status === "ended" || current.status === "rejected") {
+      stopRingtone();
+      notify("Klic zaključen", current.status === "rejected" ? "Oseba je zavrnila klic." : "Povezava je prekinjena.");
+      cleanupCallUI();
+      return;
+    }
+
+    if (callRole === "caller" && current.status === "connected" && current.answer && !appliedAnswer && pc) {
+      appliedAnswer = true;
+      stopRingtone();
+      startCallTimer();
+      document.getElementById("call-status-text").textContent = "Povezano v živo";
+      await pc.setRemoteDescription(new RTCSessionDescription(current.answer));
+    }
+
+    if (pc && pc.remoteDescription) {
+      const remoteIceList = callRole === "caller" ? (current.calleeIce || []) : (current.callerIce || []);
+      while (appliedIceCount < remoteIceList.length) {
+        const cand = remoteIceList[appliedIceCount++];
+        try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
+      }
+    }
+  }
+
+  function cleanupCallUI() {
+    stopRingtone();
+    if (pc) { try { pc.close(); } catch (_) {} pc = null; }
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    document.getElementById("remote-vid").srcObject = null;
+    document.getElementById("remote-vid").classList.remove("show");
+    document.getElementById("local-vid").srcObject = null;
+    document.getElementById("local-vid").classList.remove("show");
+    clearInterval(callTimerInterval);
+    callTimerInterval = null;
+    document.getElementById("call-timer").textContent = "00:00";
+    document.getElementById("call-panel").classList.remove("open");
+    activeCallId = null;
+    callRole = null;
+    appliedAnswer = false;
+    appliedIceCount = 0;
+  }
+
+  async function hangupCall() {
+    const cid = activeCallId;
+    cleanupCallUI();
+    if (cid) {
+      await postJson("/api/call", { id: cid, action: "end" });
+    }
+  }
+
+  function toggleMic() {
+    micOn = !micOn;
+    if (localStream) localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+    document.getElementById("btn-mic").textContent = micOn ? "Mikrofon VKLOPLJEN" : "Mikrofon UTIŠAN";
+  }
+
+  async function toggleCam() {
+    if (!localStream) return;
+    const vTracks = localStream.getVideoTracks();
+    if (vTracks.length > 0) {
+      camOn = !camOn;
+      vTracks.forEach(t => t.enabled = camOn);
+      document.getElementById("btn-cam").textContent = camOn ? "Kamera ON" : "Kamera OFF";
+      document.getElementById("local-vid").classList.toggle("show", camOn);
+    }
+  }
+
+  /* POLLING IN ZVOČNA OBVESTILA OB NOVIH SPOROČILIH */
   async function pollState() {
     try {
       const res = await fetch("/api/state");
       if (!res.ok) return;
-      const nextState = await res.json();
-      const prevLen = lastMsgCount;
-      state = nextState;
-      const isNewMsg = state.messages.length > prevLen;
-      const newest = isNewMsg ? state.messages[state.messages.length - 1] : null;
-      lastMsgCount = state.messages.length;
+      state = await res.json();
 
-      const latestIncomingCall = (state.calls || []).find(
-        c => c.active && profile && c.toPhone === profile.phone && c.id !== lastCallId
-      );
-      if (latestIncomingCall) {
-        lastCallId = latestIncomingCall.id;
-        notify(
-          latestIncomingCall.withVideo ? "Dohodni video klic" : "Dohodni zvočni klic",
-          `${latestIncomingCall.fromName} (${latestIncomingCall.fromPhone}) kliče tebe.`
-        );
+      /* Preveri nova skupinska sporočila */
+      const msgs = state.messages || [];
+      const newestGroup = msgs.length ? msgs[msgs.length - 1] : null;
+      const groupSig = newestGroup ? String(newestGroup.id) : "";
+      if (lastGroupSig && groupSig && groupSig !== lastGroupSig) {
+        if (!profile || newestGroup.phone !== profile.phone) {
+          playMessageChime(Boolean(newestGroup.isSos));
+          notify(
+            newestGroup.isSos ? `SOS • ${newestGroup.name}` : `Novo sporočilo • ${newestGroup.name}`,
+            newestGroup.isSos ? `${newestGroup.name} (${newestGroup.phone})` : newestGroup.text,
+            Boolean(newestGroup.isSos)
+          );
+        }
+      }
+      if (groupSig) lastGroupSig = groupSig;
+
+      /* Preveri nova zasebna sporočila naslovljena name */
+      if (profile && state.private_messages) {
+        let latestIncomingDm = null;
+        Object.values(state.private_messages).forEach(list => {
+          (list || []).forEach(m => {
+            if (m.toPhone === profile.phone && (!latestIncomingDm || m.id > latestIncomingDm.id)) {
+              latestIncomingDm = m;
+            }
+          });
+        });
+        const dmSig = latestIncomingDm ? String(latestIncomingDm.id) : "";
+        if (lastDmSig && dmSig && dmSig !== lastDmSig) {
+          playMessageChime(false);
+          notify(`Zasebno sporočilo • ${latestIncomingDm.fromName}`, latestIncomingDm.text);
+        }
+        if (dmSig) lastDmSig = dmSig;
       }
 
+      await syncCallSignaling();
       renderAll();
-      if (isNewMsg && newest && (!profile || newest.phone !== profile.phone)) {
-        notify(
-          newest.isSos ? `SOS • ${newest.name}` : `Sporočilo • ${newest.name}`,
-          newest.isSos ? `${newest.name} (${newest.phone})` : newest.text,
-          Boolean(newest.isSos)
-        );
-      }
     } catch (_) {}
   }
 
@@ -436,7 +814,6 @@
         `</div>`;
       feed.appendChild(div);
     });
-    lastMsgCount = state.messages.length;
   }
 
   function changeMonth(delta) {
@@ -478,12 +855,9 @@
       const cell = document.createElement("button");
       cell.type = "button";
       cell.className = "cal-day" + (ds === selectedDateStr ? " selected" : "");
-      cell.onclick = () => {
-        selectedDateStr = ds;
-        renderCalendar();
-      };
+      cell.onclick = () => { selectedDateStr = ds; renderCalendar(); };
       const hasEv = daysWithEvents.has(ds);
-      cell.innerHTML = `<span class="cal-num">${day}</span>${hasEv ? '<span class="cal-circle" title="Dogodek"></span>' : '<span style="height:9px;"></span>'}`;
+      cell.innerHTML = `<span class="cal-num">${day}</span>${hasEv ? '<span class="cal-circle"></span>' : '<span style="height:9px;"></span>'}`;
       grid.appendChild(cell);
     }
 
@@ -559,7 +933,6 @@
         `<button class="btn-dm" onclick="openPrivateChatWith('${esc(m.phone)}')">Klepet</button>` +
         `<button class="btn-call" onclick="callSpecificPerson('${esc(m.phone)}', false)">Klic</button>` +
         `<button class="btn-cam" onclick="callSpecificPerson('${esc(m.phone)}', true)">Video</button>` +
-        `<button class="mini-btn" onclick="postJson('/api/member-status', { id: ${m.id}, online: ${!m.online} })">${m.online ? "Odjavi" : "Prijavi"}</button>` +
         `</div>`;
       box.appendChild(row);
     });
@@ -581,118 +954,8 @@
     if (pushReady) { try { new Notification(title, { body }); } catch (_) {} }
   }
 
-  async function askPush() {
-    if (!("Notification" in window)) { notify("Obvestila", "Sistemska obvestila niso podprta v tem brskalniku."); return; }
-    const p = await Notification.requestPermission();
-    pushReady = (p === "granted");
-    notify("Push obvestila", pushReady ? "Vklopljeno." : "Dovoljenje ni bilo odobreno.");
-  }
-
-  function callSpecificPerson(phone, withVideo) {
-    const sel = document.getElementById("call-target-select");
-    if (phone) sel.value = phone;
-    openCallToSelected(withVideo);
-  }
-
-  async function openCallToSelected(withVideo) {
-    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
-    const targetPhone = document.getElementById("call-target-select").value;
-    if (!targetPhone) {
-      alert("Ni izbrane ali registrirane druge osebe za klic.");
-      return;
-    }
-    const targetMember = state.members.find(m => m.phone === targetPhone);
-    const targetLabel = targetMember ? `${targetMember.name} (${targetMember.phone})` : targetPhone;
-
-    tab("chat", document.querySelectorAll("nav button")[0]);
-    document.getElementById("call-panel").classList.add("open");
-    document.getElementById("call-target-label").textContent = targetLabel;
-    document.getElementById("voice-sub").textContent = targetLabel;
-    document.getElementById("call-mode").textContent = withVideo ? "VIDEO KLIC" : "ZVOČNI KLIC";
-
-    activeCallRecordId = Date.now();
-    await postJson("/api/call", {
-      id: activeCallRecordId,
-      action: "start",
-      active: true,
-      withVideo,
-      fromName: profile.name,
-      fromPhone: profile.phone,
-      toName: targetMember ? targetMember.name : "",
-      toPhone: targetPhone
-    });
-
-    if (!callInterval) {
-      callSec = 0;
-      callInterval = setInterval(() => {
-        callSec++;
-        const m = String(Math.floor(callSec / 60)).padStart(2, "0");
-        const s = String(callSec % 60).padStart(2, "0");
-        document.getElementById("call-timer").textContent = m + ":" + s;
-      }, 1000);
-    }
-    if (withVideo) await enableCam();
-    else { disableCam(); document.getElementById("voice-box").classList.remove("hidden"); }
-    notify(withVideo ? "Video klic" : "Klic", `Kličeš: ${targetLabel}`);
-  }
-
-  async function enableCam() {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      const v = document.getElementById("vid");
-      v.srcObject = stream;
-      v.classList.add("show");
-      document.getElementById("voice-box").classList.add("hidden");
-      camOn = true;
-      document.getElementById("btn-cam").textContent = "Kamera ON";
-    } catch (_) {
-      document.getElementById("voice-box").classList.remove("hidden");
-      notify("Kamera", "Kamera ni zaznana ali ni dovoljena.");
-    }
-  }
-
-  function disableCam() {
-    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-    const v = document.getElementById("vid");
-    v.srcObject = null;
-    v.classList.remove("show");
-    camOn = false;
-    document.getElementById("btn-cam").textContent = "Kamera";
-  }
-
-  async function toggleCam() {
-    if (!camOn) await enableCam();
-    else { disableCam(); document.getElementById("voice-box").classList.remove("hidden"); }
-  }
-
-  function toggleMic() {
-    micOn = !micOn;
-    if (stream) stream.getAudioTracks().forEach(t => t.enabled = micOn);
-    document.getElementById("btn-mic").textContent = micOn ? "Mikrofon VKLOPLJEN" : "Mikrofon UTIŠAN";
-  }
-
-  async function hangupCall() {
-    disableCam();
-    clearInterval(callInterval);
-    callInterval = null;
-    document.getElementById("call-timer").textContent = "00:00";
-    document.getElementById("call-panel").classList.remove("open");
-    if (activeCallRecordId) {
-      await postJson("/api/call", { id: activeCallRecordId, action: "end" });
-      activeCallRecordId = null;
-    }
-  }
-
-  function snap() {
-    const v = document.getElementById("vid");
-    if (!v.videoWidth) { notify("Posnetek", "Kamera ni vklopljena."); return; }
-    const c = document.createElement("canvas");
-    c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext("2d").drawImage(v, 0, 0);
-    savePhotoData(c.toDataURL("image/jpeg"), "Posnetek iz klica");
-  }
-
   async function sendSos() {
+    ensureAudio();
     if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
     const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     await postJson("/api/message", {
@@ -703,10 +966,12 @@
       time: now,
       isSos: true
     });
+    playMessageChime(true);
     notify("SOS", `${profile.name} (${profile.phone})`, true);
   }
 
   async function sendMsg() {
+    ensureAudio();
     if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
     const inp = document.getElementById("m-inp"), txt = inp.value.trim();
     if (!txt) return;
@@ -771,17 +1036,6 @@
     });
   }
 
-  async function savePhotoData(src, cap) {
-    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
-    await postJson("/api/photo", {
-      id: Date.now(),
-      src,
-      cap,
-      who: `${profile.name} (${profile.phone})`,
-      likes: 1
-    });
-  }
-
   function upImg(inp) {
     if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
     const f = inp.files && inp.files[0]; if (!f) return;
@@ -790,7 +1044,13 @@
     r.onload = async e => {
       document.getElementById("cap-inp").value = "";
       inp.value = "";
-      await savePhotoData(e.target.result, cap);
+      await postJson("/api/photo", {
+        id: Date.now(),
+        src: e.target.result,
+        cap,
+        who: `${profile.name} (${profile.phone})`,
+        likes: 1
+      });
     };
     r.readAsDataURL(f);
   }
@@ -805,7 +1065,7 @@
   } else {
     pollState();
   }
-  setInterval(pollState, 2000);
+  setInterval(pollState, 1200);
 </script>
 </body>
 </html>
