@@ -1,0 +1,1 @@
+# Brez zunanjih knjiznic - uporablja standardni Python 3

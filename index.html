@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Družinski prostor</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #090d16; color: #f8fafc; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 12px; }
+    .app { width: 100%; max-width: 440px; height: 90vh; max-height: 820px; background: #111827; border: 1px solid rgba(255,255,255,0.12); border-radius: 28px; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+
+    .setup { position: absolute; inset: 0; background: linear-gradient(160deg, #0f172a 0%, #134e4a 60%, #1e1b4b 100%); z-index: 50; display: flex; flex-direction: column; justify-content: center; padding: 26px 22px; gap: 14px; }
+    .setup.hidden { display: none; }
+    .setup h1 { font-size: 23px; font-weight: 800; }
+    .setup p { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    .field-label { font-size: 11.5px; font-weight: 700; color: #99f6e4; margin-bottom: 4px; display: block; }
+
+    header { background: linear-gradient(135deg, #0f766e, #1e1b4b); padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .h-title { font-weight: 800; font-size: 15.5px; }
+    .h-sub { font-size: 11px; color: #99f6e4; margin-top: 2px; }
+    .lock-pill { background: rgba(255,255,255,0.14); color: #e2e8f0; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700; }
+    .btns { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    button { border: none; border-radius: 999px; padding: 7px 11px; font-weight: 700; font-size: 11.5px; cursor: pointer; }
+    .btn-call { background: #10b981; color: #042f2e; }
+    .btn-cam { background: #6366f1; color: white; }
+    .btn-push { background: #0d9488; color: white; }
+    .btn-sos { background: #ef4444; color: white; }
+    .btn-teal { background: #2dd4bf; color: #042f2e; }
+
+    .toast { display: none; background: #1e293b; border-left: 4px solid #2dd4bf; padding: 10px 14px; font-size: 12.5px; justify-content: space-between; align-items: center; gap: 8px; }
+    .toast.show { display: flex; }
+    .toast.sos { background: #3b0d14; border-left-color: #ef4444; }
+
+    .pane { display: none; flex: 1; overflow-y: auto; padding: 12px; flex-direction: column; gap: 10px; }
+    .pane.active { display: flex; }
+    .empty-note { text-align: center; color: #64748b; font-size: 12.5px; padding: 20px 12px; }
+
+    .call-panel { display: none; flex-direction: column; gap: 8px; background: #050811; border: 1.5px solid #10b981; border-radius: 18px; padding: 11px; }
+    .call-panel.open { display: flex; }
+    .call-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .call-badge { background: #10b981; color: #042f2e; font-weight: 800; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; }
+    video { width: 100%; max-height: 195px; border-radius: 12px; background: #0f172a; object-fit: cover; transform: scaleX(-1); display: none; }
+    video.show { display: block; }
+    .voice-box { background: linear-gradient(135deg, #064e3b, #1e1b4b); border-radius: 12px; padding: 16px; text-align: center; }
+    .voice-box.hidden { display: none; }
+    .ctrl { flex: 1; background: #1e293b; color: white; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 8px; }
+    .ctrl.hang { background: #ef4444; }
+
+    .card { background: #1e293b; border-radius: 16px; padding: 12px; border: 1px solid rgba(255,255,255,0.08); }
+    .msg { max-width: 85%; background: #0f766e; align-self: flex-end; padding: 10px 12px; border-radius: 15px; font-size: 13.5px; }
+    .msg.sos { max-width: 100%; align-self: stretch; background: #7f1d1d; border: 1px solid #ef4444; }
+    .msg-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: #ccfbf1; }
+    .react-btn { background: rgba(255,255,255,0.14); color: white; padding: 3px 8px; font-size: 11px; }
+
+    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    input { flex: 1; background: #0b1120; border: 1px solid #334155; color: white; padding: 10px 12px; border-radius: 12px; font-size: 13px; }
+    .composer { display: none; padding: 10px; background: #0b1120; gap: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .composer.active { display: flex; }
+
+    .shop-item { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 10px 12px; border-radius: 12px; cursor: pointer; }
+    .shop-item.done span { text-decoration: line-through; opacity: 0.55; }
+    .photo-box { height: 150px; border-radius: 12px; background: #0b1120; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; overflow: hidden; }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; }
+
+    .member-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #1e293b; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 11px 12px; }
+    .status-pill { font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px; }
+    .status-pill.online { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .status-pill.offline { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+    .mini-btn { background: rgba(255,255,255,0.1); color: #e2e8f0; padding: 5px 9px; font-size: 11px; }
+
+    nav { display: flex; background: #090d16; border-top: 1px solid rgba(255,255,255,0.1); padding: 8px 4px 12px; }
+    nav button { flex: 1; background: none; color: #94a3b8; border-radius: 10px; }
+    nav button.active { color: #2dd4bf; background: rgba(45,212,191,0.1); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div id="setup" class="setup">
+    <h1>Registracija profila na napravi</h1>
+    <p>Vpiši svoje ime in telefonsko številko. Profil ostane zaklenjen na tej napravi in se zabeleži v skupnem seznamu članov.</p>
+    <div>
+      <label class="field-label" for="inp-name">Ime in priimek</label>
+      <input id="inp-name" type="text" placeholder="Npr. Ana Kovač" />
+    </div>
+    <div>
+      <label class="field-label" for="inp-phone">Telefonska številka</label>
+      <input id="inp-phone" type="tel" placeholder="Npr. +386 41 123 456" />
+    </div>
+    <button class="btn-teal" style="padding:12px;" onclick="lockProfile()">Potrdi in zakleni profil</button>
+  </div>
+
+  <header>
+    <div>
+      <div class="h-title">Družinski prostor</div>
+      <div class="h-sub"><strong id="hdr-name">—</strong> • <span id="hdr-phone">—</span></div>
+    </div>
+    <div class="btns">
+      <span class="lock-pill">Profil zaklenjen</span>
+      <button class="btn-call" onclick="openCall(false)">Klic</button>
+      <button class="btn-cam" onclick="openCall(true)">Video</button>
+      <button class="btn-push" onclick="askPush()">Push</button>
+      <button class="btn-sos" onclick="sendSos()">SOS</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast">
+    <div><strong id="t-title"></strong><div id="t-body"></div></div>
+    <button onclick="document.getElementById('toast').classList.remove('show')">✕</button>
+  </div>
+
+  <div id="p-chat" class="pane active">
+    <div id="call-panel" class="call-panel">
+      <div class="call-top">
+        <span><span class="call-badge" id="call-mode">KLIC</span> <strong id="call-caller"></strong></span>
+        <span id="call-timer" style="color:#94a3b8;">00:00</span>
+      </div>
+      <div id="voice-box" class="voice-box">
+        <div style="font-weight:800;">Zvočni klic v živo</div>
+        <div id="voice-phone" style="font-size:12px; color:#a7f3d0; margin-top:4px;"></div>
+      </div>
+      <video id="vid" autoplay playsinline muted></video>
+      <div class="row">
+        <button class="ctrl" id="btn-mic" onclick="toggleMic()">Mikrofon VKLOPLJEN</button>
+        <button class="ctrl" id="btn-cam" onclick="toggleCam()">Kamera</button>
+        <button class="ctrl" onclick="snap()">Posnetek</button>
+        <button class="ctrl hang" onclick="hangupCall()">Končaj</button>
+      </div>
+    </div>
+    <div id="chat-feed" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
+  <div id="comp" class="composer active">
+    <input id="m-inp" placeholder="Napiši sporočilo..." onkeypress="if(event.key==='Enter') sendMsg()" />
+    <button class="btn-teal" onclick="sendMsg()">Pošlji</button>
+  </div>
+
+  <div id="p-cal" class="pane">
+    <div class="card row">
+      <input id="ev-inp" placeholder="Dogodek (npr. Zdravnik ob 10:00)" onkeypress="if(event.key==='Enter') addEv()" />
+      <button class="btn-teal" onclick="addEv()">Dodaj</button>
+    </div>
+    <div id="ev-list"></div>
+  </div>
+
+  <div id="p-shop" class="pane">
+    <div class="card row">
+      <input id="sh-inp" placeholder="Dodaj izdelek na listek..." onkeypress="if(event.key==='Enter') addSh()" />
+      <button class="btn-teal" onclick="addSh()">Dodaj</button>
+    </div>
+    <div id="sh-list"></div>
+  </div>
+
+  <div id="p-img" class="pane">
+    <div class="card row">
+      <input id="cap-inp" placeholder="Opis slike..." />
+      <label class="btn-teal" style="padding:7px 11px; border-radius:999px; font-weight:700; font-size:11.5px; cursor:pointer;">
+        Naloži sliko <input type="file" accept="image/*" hidden onchange="upImg(this)" />
+      </label>
+    </div>
+    <div id="img-list"></div>
+  </div>
+
+  <div id="p-members" class="pane">
+    <div class="card">
+      <div style="font-size:11px; color:#94a3b8; font-weight:700;">TVOJ ZAKLENJEN PROFIL NA TEJ NAPRAVI</div>
+      <div id="my-member-card" style="margin-top:6px; font-size:14px; font-weight:800;">—</div>
+    </div>
+    <div id="members-list"></div>
+  </div>
+
+  <nav>
+    <button class="active" onclick="tab('chat', this)">Klepet</button>
+    <button onclick="tab('cal', this)">Koledar</button>
+    <button onclick="tab('shop', this)">Nakupi</button>
+    <button onclick="tab('img', this)">Slike</button>
+    <button onclick="tab('members', this)">Člani</button>
+  </nav>
+</div>
+
+<script>
+  const PROFILE_KEY = "druzina_zaklenjen_profil_v1";
+  let profile = loadProfile();
+  let state = { messages: [], events: [], shop: [], photos: [], members: [] };
+  let lastMsgCount = 0;
+  let stream = null, micOn = true, camOn = false, pushReady = false;
+  let callSec = 0, callInterval = null;
+
+  function loadProfile() {
+    try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || null; } catch (_) { return null; }
+  }
+
+  function applyProfileUI() {
+    if (!profile || !profile.name || !profile.phone) {
+      document.getElementById("setup").classList.remove("hidden");
+      return;
+    }
+    document.getElementById("hdr-name").textContent = profile.name;
+    document.getElementById("hdr-phone").textContent = profile.phone;
+    document.getElementById("my-member-card").textContent = `${profile.name} • ${profile.phone} (Prijavljen/a)`;
+    document.getElementById("call-caller").textContent = `${profile.name} (${profile.phone})`;
+    document.getElementById("voice-phone").textContent = profile.phone;
+    document.getElementById("setup").classList.add("hidden");
+  }
+
+  async function postJson(url, payload) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      state = await res.json();
+      renderAll(false);
+    }
+  }
+
+  async function lockProfile() {
+    if (profile && profile.name && profile.phone) {
+      applyProfileUI();
+      return;
+    }
+    const name = document.getElementById("inp-name").value.trim();
+    const phone = document.getElementById("inp-phone").value.trim();
+    if (!name || !phone) { alert("Vpiši ime in telefonsko številko."); return; }
+    profile = { name, phone };
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    applyProfileUI();
+    await postJson("/api/register", { id: Date.now(), name, phone });
+    notify("Profil zaklenjen", `${name} (${phone})`);
+  }
+
+  async function pollState() {
+    try {
+      const res = await fetch("/api/state");
+      if (!res.ok) return;
+      const nextState = await res.json();
+      const prevLen = lastMsgCount;
+      state = nextState;
+      const isNewMsg = state.messages.length > prevLen;
+      const newest = isNewMsg ? state.messages[state.messages.length - 1] : null;
+      lastMsgCount = state.messages.length;
+      renderAll(false);
+      if (isNewMsg && newest && (!profile || newest.phone !== profile.phone)) {
+        notify(
+          newest.isSos ? `SOS • ${newest.name}` : `Sporočilo • ${newest.name}`,
+          newest.isSos ? `${newest.name} (${newest.phone})` : newest.text,
+          Boolean(newest.isSos)
+        );
+      }
+    } catch (_) {}
+  }
+
+  function renderAll(resetScroll) {
+    renderChat(resetScroll);
+    renderEvents();
+    renderShop();
+    renderPhotos();
+    renderMembers();
+  }
+
+  function renderChat() {
+    const feed = document.getElementById("chat-feed");
+    feed.innerHTML = "";
+    if (!state.messages.length) {
+      feed.innerHTML = '<div class="empty-note">Še ni poslanih sporočil.</div>';
+      return;
+    }
+    state.messages.forEach(m => {
+      const div = document.createElement("div");
+      div.className = "msg" + (m.isSos ? " sos" : "");
+      const r = m.reactions || {};
+      const thumbs = r["👍"] ? `👍 ${r["👍"]}` : "👍";
+      const hearts = r["❤️"] ? `❤️ ${r["❤️"]}` : "❤️";
+      div.innerHTML =
+        `<div style="font-size:11px; color:#ccfbf1; font-weight:700; margin-bottom:2px;">${esc(m.name)} • ${esc(m.phone)}</div>` +
+        `<div>${esc(m.text)}</div>` +
+        `<div class="msg-meta"><span>${esc(m.time || "")}</span>` +
+        (m.isSos ? "" : `<div class="row"><button class="react-btn" onclick="sendReact(${m.id}, '👍')">${thumbs}</button><button class="react-btn" onclick="sendReact(${m.id}, '❤️')">${hearts}</button></div>`) +
+        `</div>`;
+      feed.appendChild(div);
+    });
+    lastMsgCount = state.messages.length;
+  }
+
+  function renderEvents() {
+    const box = document.getElementById("ev-list");
+    box.innerHTML = "";
+    if (!state.events.length) {
+      box.innerHTML = '<div class="empty-note">Ni še dodanih dogodkov.</div>';
+      return;
+    }
+    state.events.forEach(ev => {
+      const d = document.createElement("div");
+      d.className = "card";
+      d.style.marginTop = "8px";
+      d.innerHTML = `<div style="font-weight:700;">${esc(ev.title)}</div><div style="font-size:11px; color:#94a3b8; margin-top:4px;">${esc(ev.name)} • ${esc(ev.phone)}</div>`;
+      box.appendChild(d);
+    });
+  }
+
+  function renderShop() {
+    const box = document.getElementById("sh-list");
+    box.innerHTML = "";
+    if (!state.shop.length) {
+      box.innerHTML = '<div class="empty-note">Nakupovalni listek je prazen.</div>';
+      return;
+    }
+    state.shop.forEach(item => {
+      const d = document.createElement("div");
+      d.className = "shop-item" + (item.done ? " done" : "");
+      d.style.marginTop = "8px";
+      d.onclick = () => postJson("/api/shop", { action: "toggle", id: item.id });
+      d.innerHTML = `<span>${esc(item.name)}</span><small style="color:#94a3b8;">${esc(item.by)}</small>`;
+      box.appendChild(d);
+    });
+  }
+
+  function renderPhotos() {
+    const box = document.getElementById("img-list");
+    box.innerHTML = "";
+    if (!state.photos.length) {
+      box.innerHTML = '<div class="empty-note">Še ni naloženih slik.</div>';
+      return;
+    }
+    state.photos.forEach(p => {
+      const c = document.createElement("div");
+      c.className = "card";
+      c.style.marginTop = "8px";
+      c.innerHTML =
+        `<div class="photo-box"><img src="${p.src}" /></div>` +
+        `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">` +
+        `<span><strong>${esc(p.who)}:</strong> ${esc(p.cap)}</span>` +
+        `<button class="btn-sos" onclick="postJson('/api/photo', { action: 'like', id: ${p.id} })">♥ <span>${p.likes || 1}</span></button>` +
+        `</div>`;
+      box.appendChild(c);
+    });
+  }
+
+  function renderMembers() {
+    const box = document.getElementById("members-list");
+    box.innerHTML = "";
+    const others = state.members.filter(m => !profile || m.phone !== profile.phone);
+    if (!others.length) {
+      box.innerHTML = '<div class="empty-note">Še ni drugih povezanih članov.</div>';
+      return;
+    }
+    others.forEach(m => {
+      const row = document.createElement("div");
+      row.className = "member-row";
+      row.style.marginTop = "8px";
+      row.innerHTML =
+        `<div><div style="font-weight:800; font-size:13.5px;">${esc(m.name)}</div><div style="font-size:11.5px; color:#94a3b8;">${esc(m.phone)}</div></div>` +
+        `<div class="row"><span class="status-pill ${m.online ? "online" : "offline"}">${m.online ? "Prijavljen" : "Odjavljen"}</span>` +
+        `<button class="mini-btn" onclick="postJson('/api/member-status', { id: ${m.id}, online: ${!m.online} })">${m.online ? "Odjavi" : "Prijavi"}</button></div>`;
+      box.appendChild(row);
+    });
+  }
+
+  function tab(name, btn) {
+    document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    document.getElementById("p-" + name).classList.add("active");
+    document.getElementById("comp").classList.toggle("active", name === "chat");
+    btn.classList.add("active");
+  }
+
+  function notify(title, body, isSos = false) {
+    const t = document.getElementById("toast");
+    t.className = "toast show" + (isSos ? " sos" : "");
+    document.getElementById("t-title").textContent = title;
+    document.getElementById("t-body").textContent = body;
+    if (pushReady) { try { new Notification(title, { body }); } catch (_) {} }
+  }
+
+  async function askPush() {
+    if (!("Notification" in window)) { notify("Obvestila", "Sistemska obvestila niso podprta v tem brskalniku."); return; }
+    const p = await Notification.requestPermission();
+    pushReady = (p === "granted");
+    notify("Push obvestila", pushReady ? "Vklopljeno." : "Dovoljenje ni bilo odobreno.");
+  }
+
+  async function openCall(withVideo) {
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    tab("chat", document.querySelectorAll("nav button")[0]);
+    document.getElementById("call-panel").classList.add("open");
+    document.getElementById("call-caller").textContent = `${profile.name} (${profile.phone})`;
+    document.getElementById("call-mode").textContent = withVideo ? "VIDEO" : "KLIC";
+    if (!callInterval) {
+      callSec = 0;
+      callInterval = setInterval(() => {
+        callSec++;
+        const m = String(Math.floor(callSec / 60)).padStart(2, "0");
+        const s = String(callSec % 60).padStart(2, "0");
+        document.getElementById("call-timer").textContent = m + ":" + s;
+      }, 1000);
+    }
+    if (withVideo) await enableCam();
+    else { disableCam(); document.getElementById("voice-box").classList.remove("hidden"); }
+  }
+
+  async function enableCam() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const v = document.getElementById("vid");
+      v.srcObject = stream;
+      v.classList.add("show");
+      document.getElementById("voice-box").classList.add("hidden");
+      camOn = true;
+      document.getElementById("btn-cam").textContent = "Kamera ON";
+    } catch (_) {
+      document.getElementById("voice-box").classList.remove("hidden");
+      notify("Kamera", "Kamera ni zaznana ali ni dovoljena.");
+    }
+  }
+
+  function disableCam() {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    const v = document.getElementById("vid");
+    v.srcObject = null;
+    v.classList.remove("show");
+    camOn = false;
+    document.getElementById("btn-cam").textContent = "Kamera";
+  }
+
+  async function toggleCam() {
+    if (!camOn) await enableCam();
+    else { disableCam(); document.getElementById("voice-box").classList.remove("hidden"); }
+  }
+
+  function toggleMic() {
+    micOn = !micOn;
+    if (stream) stream.getAudioTracks().forEach(t => t.enabled = micOn);
+    document.getElementById("btn-mic").textContent = micOn ? "Mikrofon VKLOPLJEN" : "Mikrofon UTIŠAN";
+  }
+
+  function hangupCall() {
+    disableCam();
+    clearInterval(callInterval);
+    callInterval = null;
+    document.getElementById("call-timer").textContent = "00:00";
+    document.getElementById("call-panel").classList.remove("open");
+  }
+
+  function snap() {
+    const v = document.getElementById("vid");
+    if (!v.videoWidth) { notify("Posnetek", "Kamera ni vklopljena."); return; }
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d").drawImage(v, 0, 0);
+    savePhotoData(c.toDataURL("image/jpeg"), "Posnetek iz klica");
+  }
+
+  async function sendSos() {
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    await postJson("/api/message", {
+      id: Date.now(),
+      name: profile.name,
+      phone: profile.phone,
+      text: "SOS opozorilo",
+      time: now,
+      isSos: true
+    });
+    notify("SOS", `${profile.name} (${profile.phone})`, true);
+  }
+
+  async function sendMsg() {
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    const inp = document.getElementById("m-inp"), txt = inp.value.trim();
+    if (!txt) return;
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    inp.value = "";
+    await postJson("/api/message", {
+      id: Date.now(),
+      name: profile.name,
+      phone: profile.phone,
+      text: txt,
+      time: now,
+      isSos: false,
+      reactions: {}
+    });
+  }
+
+  function sendReact(id, emoji) {
+    postJson("/api/react", { id, emoji });
+  }
+
+  async function addEv() {
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    const inp = document.getElementById("ev-inp"), val = inp.value.trim();
+    if (!val) return;
+    inp.value = "";
+    await postJson("/api/event", {
+      id: Date.now(),
+      title: val,
+      name: profile.name,
+      phone: profile.phone
+    });
+  }
+
+  async function addSh() {
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    const inp = document.getElementById("sh-inp"), val = inp.value.trim();
+    if (!val) return;
+    inp.value = "";
+    await postJson("/api/shop", {
+      id: Date.now(),
+      name: val,
+      by: profile.name,
+      done: false
+    });
+  }
+
+  async function savePhotoData(src, cap) {
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    await postJson("/api/photo", {
+      id: Date.now(),
+      src,
+      cap,
+      who: `${profile.name} (${profile.phone})`,
+      likes: 1
+    });
+  }
+
+  function upImg(inp) {
+    if (!profile) { document.getElementById("setup").classList.remove("hidden"); return; }
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const cap = document.getElementById("cap-inp").value.trim() || f.name;
+    const r = new FileReader();
+    r.onload = async e => {
+      document.getElementById("cap-inp").value = "";
+      inp.value = "";
+      await savePhotoData(e.target.result, cap);
+    };
+    r.readAsDataURL(f);
+  }
+
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+  }
+
+  applyProfileUI();
+  if (profile && profile.name && profile.phone) {
+    postJson("/api/register", { id: Date.now(), name: profile.name, phone: profile.phone });
+  } else {
+    pollState();
+  }
+  setInterval(pollState, 2000);
+</script>
+</body>
+</html>
