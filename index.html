@@ -347,14 +347,58 @@
 
   document.addEventListener("pointerdown", ensureAudio, { passive: true });
 
+function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  async function registerPushSubscription() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    const keyRes = await fetch("/api/vapid-public-key");
+    const keyData = await keyRes.json();
+    if (!keyData.publicKey) return false;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+      });
+    }
+    await fetch("/api/subscribe-push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: profile ? profile.name : "",
+        phone: profile ? profile.phone : "",
+        subscription: sub.toJSON()
+      })
+    });
+    return true;
+  }
+
   async function enableSoundAndPush() {
     ensureAudio();
     playMessageChime(false);
+    let subscribed = false;
     if ("Notification" in window) {
       const p = await Notification.requestPermission();
       pushReady = (p === "granted");
+      if (pushReady) {
+        try { subscribed = await registerPushSubscription(); } catch (_) {}
+      }
     }
-    notify("Zvok in obvestila", pushReady ? "Zvok in potisna obvestila sta aktivna." : "Zvok obvestil je vklopljen.");
+    notify(
+      "Zvok in obvestila",
+      subscribed
+        ? "Naprava je naročena na obvestila tudi pri zaprtem brskalniku."
+        : "Zvok je aktiven (za push pri zaprti aplikaciji uporabi HTTPS in dodaj na začetni zaslon)."
+    );
   }
 
   function applyProfileUI() {
@@ -383,7 +427,10 @@
   async function lockProfile() {
     ensureAudio();
     if (profile && profile.name && profile.phone) {
-      applyProfileUI();
+    if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+  applyProfileUI();
       return;
     }
     const name = document.getElementById("inp-name").value.trim();
@@ -391,7 +438,10 @@
     if (!name || !phone) { alert("Vpiši ime in telefonsko številko."); return; }
     profile = { name, phone };
     localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-    applyProfileUI();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+  applyProfileUI();
     await postJson("/api/register", { id: Date.now(), name, phone });
     playMessageChime(false);
     notify("Profil zaklenjen", `${name} (${phone})`);
@@ -1059,6 +1109,9 @@
     return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
   }
 
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
   applyProfileUI();
   if (profile && profile.name && profile.phone) {
     postJson("/api/register", { id: Date.now(), name: profile.name, phone: profile.phone });
