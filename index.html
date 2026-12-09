@@ -35,10 +35,13 @@
     .btn-sos { background: #ef4444; color: white; }
     .btn-teal { background: #2dd4bf; color: #042f2e; }
     .btn-dm { background: #3b82f6; color: white; }
-
-    .toast { display: none; background: #1e293b; border-left: 4px solid #2dd4bf; padding: 10px 14px; font-size: 12.5px; justify-content: space-between; align-items: center; gap: 8px; }
+.toast { display: none; background: #1e293b; border-left: 4px solid #2dd4bf; padding: 10px 12px; font-size: 12.5px; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
     .toast.show { display: flex; }
     .toast.sos { background: #3b0d14; border-left-color: #ef4444; }
+    .toast-main { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .toast-where { font-size: 10.5px; font-weight: 800; color: #5eead4; text-transform: uppercase; letter-spacing: 0.3px; }
+    .toast.sos .toast-where { color: #fca5a5; }
+    .toast-go { font-size: 11px; color: #99f6e4; font-weight: 700; margin-top: 2px; }
 
     .pane { display: none; flex: 1; overflow-y: auto; padding: 12px; flex-direction: column; gap: 10px; }
     .pane.active { display: flex; }
@@ -142,9 +145,14 @@
     </div>
   </header>
 
-  <div id="toast" class="toast">
-    <div><strong id="t-title"></strong><div id="t-body"></div></div>
-    <button onclick="document.getElementById('toast').classList.remove('show')">✕</button>
+  <div id="toast" class="toast" onclick="openToastTarget()">
+    <div class="toast-main">
+      <span class="toast-where" id="t-where"></span>
+      <strong id="t-title"></strong>
+      <div id="t-body" style="color:#e2e8f0;"></div>
+      <span class="toast-go" id="t-go">Dotakni se za odpiranje klepeta →</span>
+    </div>
+    <button onclick="event.stopPropagation(); document.getElementById('toast').classList.remove('show')">✕</button>
   </div>
 
   <!-- KLEPET + ZVOČNI / VIDEO KLIC -->
@@ -776,9 +784,17 @@ function urlBase64ToUint8Array(base64String) {
         if (!profile || newestGroup.phone !== profile.phone) {
           playMessageChime(Boolean(newestGroup.isSos));
           notify(
-            newestGroup.isSos ? `SOS • ${newestGroup.name}` : `Novo sporočilo • ${newestGroup.name}`,
-            newestGroup.isSos ? `${newestGroup.name} (${newestGroup.phone})` : newestGroup.text,
-            Boolean(newestGroup.isSos)
+            newestGroup.name,
+            newestGroup.isSos ? `Nujno SOS sporočilo (${newestGroup.phone})` : newestGroup.text,
+            Boolean(newestGroup.isSos),
+            {
+              where: newestGroup.isSos ? "SOS • VSI ČLANI" : "SKUPNI KLEPET",
+              goLabel: "Odpri skupni klepet →",
+              onClick: () => {
+                setChatMode("group");
+                tab("chat", document.querySelectorAll("nav button")[0]);
+              }
+            }
           );
         }
       }
@@ -797,7 +813,16 @@ function urlBase64ToUint8Array(base64String) {
         const dmSig = latestIncomingDm ? String(latestIncomingDm.id) : "";
         if (lastDmSig && dmSig && dmSig !== lastDmSig) {
           playMessageChime(false);
-          notify(`Zasebno sporočilo • ${latestIncomingDm.fromName}`, latestIncomingDm.text);
+          notify(
+            latestIncomingDm.fromName,
+            latestIncomingDm.text,
+            false,
+            {
+              where: `ZASEBNI KLEPET • ${latestIncomingDm.fromName}`,
+              goLabel: `Odpri zasebni klepet z ${latestIncomingDm.fromName} →`,
+              onClick: () => openPrivateChatWith(latestIncomingDm.fromPhone)
+            }
+          );
         }
         if (dmSig) lastDmSig = dmSig;
       }
@@ -996,11 +1021,28 @@ function urlBase64ToUint8Array(base64String) {
     btn.classList.add("active");
   }
 
-  function notify(title, body, isSos = false) {
+let toastAction = null;
+
+  function openToastTarget() {
+    document.getElementById("toast").classList.remove("show");
+    if (typeof toastAction === "function") {
+      const fn = toastAction;
+      toastAction = null;
+      fn();
+    }
+  }
+
+  function notify(title, body, isSos = false, opts = {}) {
     const t = document.getElementById("toast");
     t.className = "toast show" + (isSos ? " sos" : "");
+    document.getElementById("t-where").textContent = opts.where || (isSos ? "SOS OPOZORILO" : "OBVESTILO");
     document.getElementById("t-title").textContent = title;
     document.getElementById("t-body").textContent = body;
+    document.getElementById("t-go").textContent = opts.goLabel || "Dotakni se za odpiranje →";
+    toastAction = opts.onClick || (() => {
+      const chatBtn = document.querySelectorAll("nav button")[0];
+      if (chatBtn) tab("chat", chatBtn);
+    });
     if (pushReady) { try { new Notification(title, { body }); } catch (_) {} }
   }
 
@@ -1118,6 +1160,27 @@ if ("serviceWorker" in navigator) {
   } else {
     pollState();
   }
+function applyUrlParams() {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("tab");
+    const mode = params.get("mode");
+    const phone = params.get("phone");
+    if (t === "chat") {
+      const btn = document.querySelectorAll("nav button")[0];
+      if (btn) tab("chat", btn);
+      if (mode === "dm") {
+        setChatMode("dm");
+        if (phone) {
+          const sel = document.getElementById("dm-target");
+          if (sel) sel.value = phone;
+          renderChat();
+        }
+      } else if (mode === "group") {
+        setChatMode("group");
+      }
+    }
+  }
+  setTimeout(applyUrlParams, 400);
   setInterval(pollState, 1200);
 </script>
 </body>
