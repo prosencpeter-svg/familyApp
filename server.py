@@ -10,10 +10,12 @@ LOCK = threading.Lock()
 
 DEFAULT_STATE = {
     "messages": [],
+    "private_messages": {},
     "events": [],
     "shop": [],
     "photos": [],
-    "members": []
+    "members": [],
+    "calls": []
 }
 
 def load_state():
@@ -32,6 +34,10 @@ def save_state(data):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     os.replace(tmp, STATE_FILE)
+
+def dm_key(p1, p2):
+    pair = sorted([str(p1).strip(), str(p2).strip()])
+    return f"{pair[0]}__{pair[1]}"
 
 STATE = load_state()
 
@@ -114,6 +120,31 @@ class FamilyHandler(SimpleHTTPRequestHandler):
 
             if path == "/api/message":
                 STATE["messages"].append(data)
+                save_state(STATE)
+                self._send_json(STATE)
+                return
+
+            if path == "/api/private-message":
+                sender_phone = str(data.get("fromPhone", "")).strip()
+                target_phone = str(data.get("toPhone", "")).strip()
+                if sender_phone and target_phone:
+                    key = dm_key(sender_phone, target_phone)
+                    bucket = STATE["private_messages"].setdefault(key, [])
+                    bucket.append(data)
+                    save_state(STATE)
+                self._send_json(STATE)
+                return
+
+            if path == "/api/call":
+                action = data.get("action", "start")
+                if action == "start":
+                    STATE["calls"].append(data)
+                    STATE["calls"] = STATE["calls"][-25:]
+                elif action == "end":
+                    cid = data.get("id")
+                    for c in STATE["calls"]:
+                        if c.get("id") == cid:
+                            c["active"] = False
                 save_state(STATE)
                 self._send_json(STATE)
                 return
